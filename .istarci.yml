@@ -32,6 +32,3 @@ vars:
   SONAR_PROJECT_KEY: almops
   CONTAINER_REGISTRY_PATH: devprofr
   CONTAINER_IMAGE_NAME: almops
-  # The tests against live Azure DevOps and GitLab sandboxes need real credentials, which a local run never holds,
-  # and leaving them out leaves the integration projects with no test, which exit code 8 reports.
-  DOTNET_TEST_EXTRA_ARGS: --filter-not-trait "Environment=Sandbox" --ignore-exit-code 8
