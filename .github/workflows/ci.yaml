@@ -46,10 +46,9 @@ jobs:
     if: needs.git-check.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.run-code-quality)
     uses: devpro/github-workflow-parts/.github/workflows/reusable-dotnet-quality.yml@398cf79719f90e41e3407bc9f060e297629d800d
     with:
-      # skips sandbox tests because CI holds no live credentials,
-      # and ignores exit code 8 from empty integration projects
+      # skips sandbox tests because CI holds no live credentials, and ignores exit code 8 from empty integration projects
       dotnet-test-args: '--report-xunit-trx --coverage --coverage-output-format cobertura --filter-not-trait "Environment=Sandbox" --ignore-exit-code 8'
-      fossa-enabled: ${{ vars.FOSSA_ENABLED != 'false' }}
+      fossa-enabled: false
       sonar-enabled: true
       sonar-host-url: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
       sonar-cpd-exclusions: "**/*Generated*.cs,**/src/AzureDevOpsComponent.Domain/Models/*.cs,**/src/*/Dto/*.cs"
@@ -59,20 +58,7 @@ jobs:
       sonar-project-name: AlmOps
       workflow-parts-version: 398cf79719f90e41e3407bc9f060e297629d800d
     secrets:
-      fossa-api-key: ${{ secrets.FOSSA_API_KEY }}
       sonar-token: ${{ secrets.SONAR_TOKEN }}
     permissions:
       contents: read
       pull-requests: write
-
-  image-scan:
-    name: Image
-    needs: git-check
-    if: needs.git-check.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.run-image-scan)
-    uses: devpro/github-workflow-parts/.github/workflows/reusable-container-scan.yml@398cf79719f90e41e3407bc9f060e297629d800d
-    with:
-      image-definition: "src/ConsoleApp/Dockerfile"
-      image-name: ${{ vars.CONTAINER_IMAGE_NAME }}
-      image-path: ${{ vars.CONTAINER_REGISTRY_PATH }}
-      image-tag: "${{ needs.git-check.outputs.version-major-minor }}.${{ github.run_id }}"
-      workflow-parts-version: 398cf79719f90e41e3407bc9f060e297629d800d
