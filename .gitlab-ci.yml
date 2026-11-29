@@ -20,7 +20,7 @@ variables:
   IMAGE_LATEST: $IMAGE_REPOSITORY:latest
 
 .dotnet:
-  image: mcr.microsoft.com/dotnet/sdk:9.0
+  image: mcr.microsoft.com/dotnet/sdk:10.0
   variables:
     DOTNET_CLI_TELEMETRY_OPTOUT: 1
     DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
@@ -44,6 +44,8 @@ dotnet-test:
     DOTNET_TEST_REPORT_FOLDER: report
     # other options available: /d:sonar.coverage.exclusions=... /d:sonar.cpd.exclusions=**/Models/*.cs,**/Dto/*.cs
     SONAR_EXTRA_PARAMETERS: /d:sonar.cpd.exclusions=**/*Generated*.cs,report/** /d:sonar.coverageReportPaths=report/SonarQube.xml
+    # empty runs every test, and a local run filters out the ones against live sandboxes
+    DOTNET_TEST_EXTRA_PARAMETERS: ""
     AlmOps__Sandbox__Organization: $AZUREDEVOPS_TEST_ORG
     AlmOps__Sandbox__Username: $AZUREDEVOPS_TEST_USERNAME
     AlmOps__Sandbox__Token: $AZUREDEVOPS_TEST_TOKEN
@@ -64,9 +66,25 @@ dotnet-test:
     # adds dotnet global tool in the path
     - export PATH="$PATH:/root/.dotnet/tools"
   script:
-    - dotnet sonarscanner begin /o:$SONAR_ORGANIZATION /k:$SONAR_PROJECTKEY /n:AlmOps /d:sonar.host.url=$SONAR_HOSTURL /d:sonar.token=$SONAR_TOKEN $SONAR_EXTRA_PARAMETERS
-    - dotnet test --configuration Debug --logger:"junit;LogFilePath=..\..\artifacts\{assembly}-test-result.xml;MethodFormat=Class;FailureBodyFormat=Verbose" --collect:"XPlat Code Coverage"
-    - reportgenerator "-reports:$DOTNET_TEST_COVERAGE_XMLFILES" -targetdir:$DOTNET_TEST_REPORT_FOLDER "-reporttypes:Cobertura;Html;TextSummary;SonarQube"
+    - >
+      dotnet sonarscanner begin
+      /o:$SONAR_ORGANIZATION
+      /k:$SONAR_PROJECTKEY
+      /n:AlmOps
+      /d:sonar.host.url=$SONAR_HOSTURL
+      /d:sonar.token=$SONAR_TOKEN
+      $SONAR_EXTRA_PARAMETERS
+    - >
+      dotnet test
+      --configuration Debug
+      --logger:"junit;LogFilePath=..\..\artifacts\{assembly}-test-result.xml;MethodFormat=Class;FailureBodyFormat=Verbose"
+      --collect:"XPlat Code Coverage"
+      $DOTNET_TEST_EXTRA_PARAMETERS
+    - >
+      reportgenerator
+      "-reports:$DOTNET_TEST_COVERAGE_XMLFILES"
+      -targetdir:$DOTNET_TEST_REPORT_FOLDER
+      "-reporttypes:Cobertura;Html;TextSummary;SonarQube"
     - dotnet sonarscanner end /d:sonar.token=$SONAR_TOKEN
     - cat $DOTNET_TEST_REPORT_FOLDER/Summary.txt
   artifacts:
@@ -100,12 +118,12 @@ nuget-push:
     variables:
       - $CI_PIPELINE_SOURCE == "push"
 
-#.docker:
-#  image: docker:stable
-#  services:
-#    - docker-dind
-#  tags:
-#    - gitlab-org-docker
+# .docker:
+#   image: docker:stable
+#   services:
+#     - docker-dind
+#   tags:
+#     - gitlab-org-docker
 
 .podman:
   image: quay.io/podman/stable:latest
@@ -123,31 +141,31 @@ podman-build:
       - image.tar
 
 neuvector_scan:
-  #extends: .docker
+  # extends: .docker
   stage: test
   variables:
-    #image_registry_url: "https://registry-1.docker.io"
-    #image_registry_user: $CONTAINER_REGISTRY_USER
-    #image_registry_password: $CONTAINER_REGISTRY_PASSWD
+    # image_registry_url: "https://registry-1.docker.io"
+    # image_registry_user: $CONTAINER_REGISTRY_USER
+    # image_registry_password: $CONTAINER_REGISTRY_PASSWD
     scan_local_image: "true"
     image_tar: "image.tar"
     image_repo: $IMAGE_REPOSITORY
     image_tag: $IMAGE_TAG
-    #nv_registry_url: "https://registry-1.docker.io"
+    # nv_registry_url: "https://registry-1.docker.io"
     nv_registry_user: $CONTAINER_REGISTRY_USER
     nv_registry_password: $CONTAINER_REGISTRY_PASSWD
     scan_layers: "false"
     high_vul_to_fail: 0
     medium_vul_to_fail: 0
     vul_names_to_fail: ""
-    #DOCKER_HOST: tcp://docker:2376
-    #DOCKER_TLS_CERTDIR: "/certs"
-    #DOCKER_TLS_VERIFY: 1
-    #DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
-  #before_script:
-  #  - apk add curl
-  #  - apk add jq
-  #  - until docker info; do sleep 1; done
+    # DOCKER_HOST: tcp://docker:2376
+    # DOCKER_TLS_CERTDIR: "/certs"
+    # DOCKER_TLS_VERIFY: 1
+    # DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
+  # before_script:
+  #   - apk add curl
+  #   - apk add jq
+  #   - until docker info; do sleep 1; done
   after_script:
     - cat ./nvreport/scan-summary.txt
   dependencies:
@@ -160,7 +178,7 @@ container_scanning:
   dependencies:
     - podman-build
 
-#other way to add Trivy: https://trivy.dev/latest/getting-started/installation/, https://trivy.dev/v0.58/tutorials/integrations/gitlab-ci/
+# other way to add Trivy: https://trivy.dev/latest/getting-started/installation/, https://trivy.dev/v0.58/tutorials/integrations/gitlab-ci/
 
 podman-push:
   extends: .podman

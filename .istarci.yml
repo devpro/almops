@@ -1,0 +1,25 @@
+runner:
+  image: ghcr.io/devpro/ubuntu-dotnet:latest
+  images:
+    "git-check*": ghcr.io/devpro/ubuntu-node:latest
+    "markup-lint*": ghcr.io/devpro/ubuntu-node:latest
+    "image-scan*": ghcr.io/devpro/ubuntu-node:latest
+  docker: ["image-scan*"]
+  sonarqube: true
+
+workflow:
+  onDisallowedAction: fail
+  allowedActions:
+    - actions/*
+    - github/*
+    - docker/*
+    - devpro/github-workflow-parts/*
+  exclude:
+    - pkg.yaml
+
+vars:
+  FOSSA_ENABLED: "false"
+  SONAR_ORG: local
+  SONAR_PROJECT_KEY: almops
+  CONTAINER_REGISTRY_PATH: devprofr
+  CONTAINER_IMAGE_NAME: almops

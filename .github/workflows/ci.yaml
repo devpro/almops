@@ -1,0 +1,64 @@
+name: CI
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+# purpose: Continuous Integration pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run-code-quality:
+        description: 'Check code quality?'
+        required: false
+        type: boolean
+        default: false
+      run-image-scan:
+        description: 'Scan container image?'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: "${{ github.ref }}-ci"
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  markup-lint:
+    name: Markup
+    uses: devpro/github-workflow-parts/.github/workflows/reusable-markup-lint.yml@398cf79719f90e41e3407bc9f060e297629d800d
+
+  git-check:
+    name: Git
+    uses: devpro/github-workflow-parts/.github/workflows/reusable-git-check.yml@398cf79719f90e41e3407bc9f060e297629d800d
+    with:
+      paths: 'src test samples Directory.Build.props Directory.Packages.props *.slnx global.json'
+      version-file: Directory.Build.props
+      workflow-parts-version: 398cf79719f90e41e3407bc9f060e297629d800d
+
+  code-quality:
+    name: Code
+    needs: git-check
+    if: needs.git-check.outputs.changed == 'true' || (github.event_name == 'workflow_dispatch' && inputs.run-code-quality)
+    uses: devpro/github-workflow-parts/.github/workflows/reusable-dotnet-quality.yml@398cf79719f90e41e3407bc9f060e297629d800d
+    with:
+      # skips sandbox tests because CI holds no live credentials, and ignores exit code 8 from empty integration projects
+      dotnet-test-args: '--report-xunit-trx --coverage --coverage-output-format cobertura --filter-not-trait "Environment=Sandbox" --ignore-exit-code 8'
+      fossa-enabled: false
+      sonar-enabled: true
+      sonar-host-url: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+      sonar-cpd-exclusions: "**/*Generated*.cs,**/src/AzureDevOpsComponent.Domain/Models/*.cs,**/src/*/Dto/*.cs"
+      sonar-exclusions: "**/samples/**"
+      sonar-organization: ${{ vars.SONAR_ORG }}
+      sonar-project-key: ${{ vars.SONAR_PROJECT_KEY }}
+      sonar-project-name: AlmOps
+      workflow-parts-version: 398cf79719f90e41e3407bc9f060e297629d800d
+    secrets:
+      sonar-token: ${{ secrets.SONAR_TOKEN }}
+    permissions:
+      contents: read
+      pull-requests: write
