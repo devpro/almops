@@ -17,29 +17,24 @@ Project                                   | Role
 
 ## Working rules
 
-**Every command runs in the foreground, and the agent waits for it.**
-No background command, no subagent, no fork, no parallel task, even for a long command.
-
-**Linters for Markdown and YAML are never run by an agent, and never imitated by hand.**
-An agent that notices text a linter might flag says so in its report and changes nothing.
-`dotnet format --verify-no-changes --severity warn`, which CI runs on the C# code, is a check and may be run.
-
-**Only GitHub Actions published by `github` or `docker` are allowed in workflows.**
-Reusable workflows and actions of `devpro/github-workflow-parts` are also allowed.
-
-**The CI is the GitHub Actions pipeline, which IstarCI runs locally on every commit.**
-`istarci status .` shows the last run and `istarci logs . --job <name>` the log of a job.
-`.istarci.yml` gives a local run the repository variables it would otherwise get as placeholders.
-
-**Test before code when applicable.**
-A regression test is seen failing for the stated reason before the fix.
-
-**The machine is left as it was found, apart from the intended changes.**
-
-**Preserve existing comments and formatting when editing a file.**
-Commit only when asked, and never push.
-
-**Documentation is as short as possible, and headers stay.**
+- **Every command runs in the foreground, and the agent waits for it.**
+  No background commands, no subagents, no forks, no parallel tasks, even for a long command.
+- Headers stay: short documentation still has sections.
+- Linters are never run by an agent, and never imitated by hand.
+  Use neatmd if present in ~/repos/neatmd or as a npm package, to check any formatting change to be made in a file.
+  `dotnet format --verify-no-changes --severity warn`, which CI runs on the C# code, is a check and may be run.
+  Preserve existing comments and formatting when editing a file.
+- If installed, the IstarCI daemon runs the pipeline on every commit by itself, so an agent never starts a run.
+  `istarci wait` waits for the run of `HEAD` and prints the log of each job that failed, and the `pre-push` hook gates a push on it.
+- Commit only when asked, and **never push**.
+  Shell scripts are `snake_case` and committed with the executable bit (`git update-index --chmod=+x`).
+  Only create a branch if a commit is requested and the current checkout is on main; create a feature branch if and only if in that case.
+  Never mention the agent name (Claude for example) in a commit.
+  Commit first line should be short and summarize the change, followed by an empty line and then the detailed description of the changes.
+- Documentation is as short as possible.
+- The machine is left as it was found, apart from the intended changes.
+- Test before code when applicable.
+  A regression test is seen failing for the stated reason before the fix.
 
 ## Writing style
 
@@ -47,8 +42,16 @@ Applies to Markdown, code comments, commit messages and prose in scripts.
 
 - **A comment says why, not what, and the why is timeless.**
   It records the failure it prevents or the constraint that made the obvious shape wrong, never the story of the change.
+- **Natural, simple English, in the style of ASD-STE100.**
+  Short sentences in the active voice, with common words.
+  Applies also to input descriptions and to messages.
+- **A code comment starts with a verb and lower case, without a dot at the end if a single sentence.**
+  "sets X for Y", "uses X, because Y", "does X, so that Y".
+  Not "Read by X as Y, the Z being W".
 - **One thought per line.**
   Every sentence starts on its own line, and a long one breaks at a clause boundary, never to fit a width.
+  A YAML line has at most 180 characters and a Markdown line 240 characters.
+  Don't run linters, it's done in the pipeline, but neatmd (if present in ~/repos/neatmd or npm package) to check any change to be made.
 - **No em dash, no en dash.**
   A colon, a comma, or a full stop.
 - **No second person.**
